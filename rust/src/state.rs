@@ -8,18 +8,18 @@ pub struct AppState {
     pub logs: Vec<String>,
     pub last_latency: Option<u32>,
     pub last_heartbeat: Instant,
-    pub packet_count: u64,          
-    pub latency_history: Vec<f64>,   
+    pub packet_count: u64,
+    pub latency_history: Vec<f64>,
 }
 
 impl AppState {
     pub fn new() -> Self {
         Self {
-            pairing_active: true,
+            pairing_active: false,
             paired: false,
             streaming: false,
             phone_ip: None,
-            logs: vec![" Sistem hazır.".to_string()],
+            logs: vec![],
             last_latency: None,
             last_heartbeat: Instant::now(),
             packet_count: 0,

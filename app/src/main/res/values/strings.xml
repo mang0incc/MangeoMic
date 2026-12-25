@@ -1,3 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MangeoMic</string>
+    <string name="latency_label">Latency: %1$d ms</string>
+    <string name="waiting_connection">Waiting for connection...</string>
+    <string name="tap_to_start">Tap to start</string>
+    <string name="waiting_pairing">Waiting for pairing...</string>
+    <string name="paired_streaming">Paired with PC — Streaming</string>
+    <string name="input_volume">Input Volume</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="percent_format">%1$d%%</string>
+    <string name="deb_package">.deb package</string>
+    <string name="exe_package">.exe package</string>
+    <string name="link_copied">Link copied</string>
+    <string name="coming_soon">Coming soon</string>
 </resources>

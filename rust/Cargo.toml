@@ -8,11 +8,13 @@ eframe = "0.27"
 egui = "0.27"
 egui_plot = "0.27"
 chrono = "0.4"
+rust-i18n = "3"
+sys-locale = "0.3"
 
 [package.metadata.deb]
-maintainer = "mang0 <Tunctas@proton.me"
+maintainer = "mang0 <Tunctas@proton.me>"
 copyright = "2026, mang0"
-depends = "pulseaudio-utils, libx11-6, libvulkan1" 
+depends = "pulseaudio-utils, libx11-6, libvulkan1, mesa-vulkan-drivers"
 section = "utils"
 priority = "optional"
 assets = [

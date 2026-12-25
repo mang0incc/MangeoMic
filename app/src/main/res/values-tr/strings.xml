@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MangeoMic</string>
+    <string name="latency_label">Gecikme: %1$d ms</string>
+    <string name="waiting_connection">Bağlantı bekleniyor...</string>
+    <string name="tap_to_start">Başlatmak için dokun</string>
+    <string name="waiting_pairing">Eşleşme Bekleniyor...</string>
+    <string name="paired_streaming">PC ile Eşleşti — Yayın Açık</string>
+    <string name="input_volume">Ses Seviyesi</string>
+    <string name="mute">Sesi Kapat</string>
+    <string name="unmute">Sesi Aç</string>
+    <string name="percent_format">%1$d%%</string>
+    <string name="deb_package">.deb paketi</string>
+    <string name="exe_package">.exe paketi</string>
+    <string name="link_copied">Link kopyalandı</string>
+    <string name="coming_soon">Yakında</string>
+</resources>

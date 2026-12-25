@@ -2,10 +2,14 @@ package com.mangeo.mic
 
 import android.Manifest
 import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -17,10 +21,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.mangeo.mic.ui.theme.MangeoMicTheme
@@ -31,6 +38,12 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.SocketTimeoutException
 
+// ============================================================
+// TODO: Kendi GitHub release linkini buraya koy.
+// Örnek: "https://github.com/KULLANICI/mangeomic/releases/latest"
+// ============================================================
+private const val DEB_LINK = "https://github.com/kullanici/mangeomic/releases/latest"
+
 class MainActivity : ComponentActivity() {
     private val DISCOVER_MSG = "MANGEO_DISCOVER"
     private val HI_MSG = "MANGEO_HI"
@@ -39,7 +52,8 @@ class MainActivity : ComponentActivity() {
 
     private var isStreaming by mutableStateOf(false)
     private var isMatched by mutableStateOf(false)
-    private var micSensitivity by mutableStateOf(0.7f)
+    private var micSensitivity by mutableStateOf(MangeoConfig.sensitivity)
+    private var isMuted by mutableStateOf(MangeoConfig.muted)
 
     private var currentLatency by mutableStateOf(0L)
     private val latencyHistory = mutableStateListOf<Float>()
@@ -50,21 +64,52 @@ class MainActivity : ComponentActivity() {
             MangeoMicTheme {
                 val scope = rememberCoroutineScope()
                 var hasPermission by remember {
-                    mutableStateOf(ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                    mutableStateOf(
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                    )
                 }
-                val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasPermission = it }
+                val launcher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { hasPermission = it }
 
-                LaunchedEffect(Unit) { if (!hasPermission) launcher.launch(Manifest.permission.RECORD_AUDIO) }
+                val notifLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { /* reddedilse de servis çalışır, sadece bildirim görünmez */ }
 
+                LaunchedEffect(Unit) {
+                    if (!hasPermission) launcher.launch(Manifest.permission.RECORD_AUDIO)
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
+                // MicService'ten gelen canlı RTT'yi polling ile al
                 LaunchedEffect(isStreaming) {
                     if (isStreaming) {
                         while (isStreaming) {
-                            delay(1500)
+                            delay(200)
+
+                            val newLat = MangeoConfig.latency.get()
+                            if (newLat > 0L && newLat != currentLatency) {
+                                currentLatency = newLat
+                                updateLatencyHistory(newLat.toFloat())
+                            }
+
                             if (isMatched && !isServiceRunning()) {
                                 isStreaming = false
                                 isMatched = false
                                 latencyHistory.clear()
                                 currentLatency = 0
+                                MangeoConfig.latency.set(0)
                                 break
                             }
                         }
@@ -75,13 +120,22 @@ class MainActivity : ComponentActivity() {
                     isStreaming = isStreaming,
                     isMatched = isMatched,
                     sensitivity = micSensitivity,
+                    isMuted = isMuted,
                     latency = currentLatency,
                     latencyHistory = latencyHistory,
-                    onSensitivityChange = { micSensitivity = it },
+                    onSensitivityChange = {
+                        micSensitivity = it
+                        MangeoConfig.sensitivity = it
+                    },
+                    onMuteToggle = {
+                        isMuted = !isMuted
+                        MangeoConfig.muted = isMuted
+                    },
                     onToggle = {
                         if (hasPermission) {
                             if (!isStreaming) {
                                 isStreaming = true
+                                MangeoConfig.latency.set(0)
                                 scope.launch(Dispatchers.IO) { startHandshakeProcess() }
                             } else {
                                 stopMicService()
@@ -89,6 +143,7 @@ class MainActivity : ComponentActivity() {
                                 isMatched = false
                                 latencyHistory.clear()
                                 currentLatency = 0
+                                MangeoConfig.latency.set(0)
                             }
                         } else {
                             launcher.launch(Manifest.permission.RECORD_AUDIO)
@@ -117,7 +172,6 @@ class MainActivity : ComponentActivity() {
             val buffer = ByteArray(256)
 
             while (isStreaming && !isMatched) {
-                val startTime = System.currentTimeMillis()
                 val packet = DatagramPacket(buffer, buffer.size)
 
                 try {
@@ -129,9 +183,6 @@ class MainActivity : ComponentActivity() {
                         val replyPacket = DatagramPacket(reply, reply.size, packet.address, PAIR_PORT)
                         pairSocket.send(replyPacket)
                     } else if (received == OK_MSG) {
-                        currentLatency = System.currentTimeMillis() - startTime
-                        updateLatencyHistory(currentLatency.toFloat())
-
                         val pcIp = packet.address.hostAddress
                         isMatched = true
                         startMicService(pcIp)
@@ -160,7 +211,6 @@ class MainActivity : ComponentActivity() {
     private fun startMicService(pcIp: String?) {
         val intent = Intent(this, MicService::class.java).apply {
             putExtra("PC_IP", pcIp)
-            putExtra("SENSITIVITY", micSensitivity)
         }
         ContextCompat.startForegroundService(this, intent)
     }
@@ -199,11 +249,14 @@ fun MangeoMicScreen(
     isStreaming: Boolean,
     isMatched: Boolean,
     sensitivity: Float,
+    isMuted: Boolean,
     latency: Long,
     latencyHistory: List<Float>,
     onSensitivityChange: (Float) -> Unit,
+    onMuteToggle: () -> Unit,
     onToggle: () -> Unit
 ) {
+    val context = LocalContext.current
     val dynamicPrimary = MaterialTheme.colorScheme.primary
     val warningColor = Color(0xFFFFB100) // ALL THAT I SEE ABSOLUTE HORROR
 
@@ -212,7 +265,12 @@ fun MangeoMicScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         CenterAlignedTopAppBar(
-            title = { Text("MangeoMic", style = MaterialTheme.typography.headlineMedium) }
+            title = {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            }
         )
 
         Box( // I CANNOT LIVE I CANNOT DIE
@@ -221,26 +279,33 @@ fun MangeoMicScreen(
         ) {
             if (isMatched) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Gecikme: ${latency}ms", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        stringResource(R.string.latency_label, latency.toInt()),
+                        style = MaterialTheme.typography.labelSmall
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     LatencyGraph(latencyHistory, Modifier.fillMaxSize())
                 }
             } else {
-                Text("Bağlantı bekleniyor...", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                Text(
+                    stringResource(R.string.waiting_connection),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.Gray
+                )
             }
         }
 
         Spacer(modifier = Modifier.weight(1f))
 
         val statusText = when {
-            !isStreaming -> "Başlatmak için dokun"
-            isStreaming && !isMatched -> "Eşleşme Bekleniyor..."
-            else -> "PC ile Eşleşti - Yayın Açık"
+            !isStreaming -> stringResource(R.string.tap_to_start)
+            isStreaming && !isMatched -> stringResource(R.string.waiting_pairing)
+            else -> stringResource(R.string.paired_streaming)
         }
 
         val buttonColor = when {
             !isStreaming -> dynamicPrimary
-            isStreaming && !isMatched -> warningColor  // TRAPPED IN MYSELF BODY MY HOLDING CELL
+            isStreaming && !isMatched -> warningColor // TRAPPED IN MYSELF BODY MY HOLDING CELL
             else -> Color(0xFF4CAF50)
         }
 
@@ -250,7 +315,10 @@ fun MangeoMicScreen(
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = buttonColor)
         ) {
             Icon(
-                painter = painterResource(id = if (isStreaming) android.R.drawable.ic_media_pause else android.R.drawable.ic_btn_speak_now),
+                painter = painterResource(
+                    id = if (isStreaming) android.R.drawable.ic_media_pause
+                    else android.R.drawable.ic_btn_speak_now
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(70.dp),
                 tint = Color.White
@@ -259,31 +327,109 @@ fun MangeoMicScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Text(  // LANDMINE HAS TAKEN MY SIGHT
+        Text( // LANDMINE HAS TAKEN MY SIGHT
             text = statusText,
             style = MaterialTheme.typography.titleMedium,
-            color = if (isStreaming && !isMatched) warningColor else MaterialTheme.colorScheme.onSurface
+            color = if (isStreaming && !isMatched) warningColor
+            else MaterialTheme.colorScheme.onSurface
         )
 
-        Spacer(modifier = Modifier.weight(1f))  // TAKEN MY SPEECH TAKEN MY HEARING
+        Spacer(modifier = Modifier.weight(1f)) // TAKEN MY SPEECH TAKEN MY HEARING
 
-        Card(
-            modifier = Modifier.padding(24.dp).fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        // ============================================================
+        // ALT BÖLÜM: Ses seviyesi kartı + paket linkleri
+        // ============================================================
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Mikrofon Hassasiyeti", style = MaterialTheme.typography.labelLarge)
-                    Text("%${(sensitivity * 100).toInt()}", style = MaterialTheme.typography.labelLarge)
-                }
-                Slider(
-                    value = sensitivity,
-                    onValueChange = onSensitivityChange,  // TAKEN MY ARMS TAKEN MY LEGS
-                    valueRange = 0f..2f
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            stringResource(R.string.input_volume),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            stringResource(
+                                R.string.percent_format,
+                                (sensitivity * 100).toInt()
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onMuteToggle) {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (isMuted) android.R.drawable.ic_lock_silent_mode
+                                    else android.R.drawable.ic_lock_silent_mode_off
+                                ),
+                                contentDescription = stringResource(
+                                    if (isMuted) R.string.unmute else R.string.mute
+                                ),
+                                tint = if (isMuted) Color(0xFFE53935)
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Slider(
+                            value = sensitivity,
+                            onValueChange = onSensitivityChange, // TAKEN MY ARMS TAKEN MY LEGS
+                            valueRange = 0f..2f,
+                            modifier = Modifier.weight(1f).alpha(if (isMuted) 0.5f else 1f),
+                            enabled = !isMuted
+                        )
+                    }
+                }
+            }
+
+            // Paket linkleri — yan yana iki buton
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText("MangeoMic .deb", DEB_LINK)
+                        )
+                        Toast.makeText(
+                            context,
+                            R.string.link_copied,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.deb_package))
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            R.string.coming_soon,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.exe_package))
+                }
             }
         }
     } // TAKEN MY SOUL LEFT ME WITH LIFE IN HELL

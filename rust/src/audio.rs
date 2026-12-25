@@ -21,7 +21,7 @@ pub fn ensure_virtual_mic() -> bool {
         ])
         .output();
 
-    if let Err(_) = sink_cmd { return false; }
+    if sink_cmd.is_err() { return false; }
 
     sleep(Duration::from_millis(500));
 
@@ -34,13 +34,14 @@ pub fn ensure_virtual_mic() -> bool {
         ])
         .output();
 
-    if let Err(_) = source_cmd { return false; }
+    if source_cmd.is_err() { return false; }
 
     sleep(Duration::from_millis(500));
-    
+
     if check_virtual_mic() {
         println!("🎤 Sanal mikrofon başarıyla sisteme kaydedildi.");
-        let _ = Command::new("pactl").args(["set-default-source", "mangeomic_mic"]).status();
+        let _ = Command::new("pactl")
+            .args(["set-default-source", "mangeomic_mic"]).status();
         true
     } else {
         println!("Cihaz oluşturuldu ama listede henüz görünmüyor.");
@@ -63,7 +64,22 @@ pub fn check_virtual_mic() -> bool {
     }
 }
 
+/// Sadece "mangeomic" ile ilgili modülleri kaldır — diğer uygulamaların
+/// sanal sink/source'larına dokunma.
 fn cleanup_old_modules() {
-    let _ = Command::new("pactl").args(["unload-module", "module-remap-source"]).status();
-    let _ = Command::new("pactl").args(["unload-module", "module-null-sink"]).status();
+    let output = Command::new("pactl")
+        .args(["list", "short", "modules"])
+        .output();
+
+    if let Ok(out) = output {
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        for line in stdout.lines() {
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() >= 3 && parts[2].contains("mangeomic") {
+                let _ = Command::new("pactl")
+                    .args(["unload-module", parts[0]])
+                    .status();
+            }
+        }
+    }
 }
