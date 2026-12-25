@@ -1,0 +1,31 @@
+app_title: MangeoMic Desktop
+
+status:
+  live: LIVE
+  connected: CONNECTED
+  searching: SEARCHING...
+  ready: READY
+
+buttons:
+  find_phone: FIND PHONE
+  stop_search: STOP SEARCH
+  disconnect: DISCONNECT
+
+labels:
+  ip: "IP: %{ip}"
+  latency: "Latency: %{ms} ms"
+  microphone: "Microphone:"
+  mic_ready: READY
+  mic_error: ERROR
+  logs: "System Logs:"
+  quality: "Connection Quality (Latency)"
+
+logs:
+  ready: "System ready."
+  search_started: "Phone search started..."
+  paired: "Paired with %{ip}"
+  phone_disconnected: "Phone disconnected."
+  connection_lost: "Connection lost: no packets."
+  port_busy: "Port 50006 could not be opened: %{err}"
+  disconnected: "Disconnected."
+  audio_listening: "Listening to audio..."

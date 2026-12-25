@@ -1,0 +1,31 @@
+app_title: MangeoMic Desktop
+
+status:
+  live: YAYINDA
+  connected: BAĞLANDI
+  searching: ARANIYOR...
+  ready: HAZIR
+
+buttons:
+  find_phone: TELEFONU ARA
+  stop_search: ARAMAYI DURDUR
+  disconnect: KES
+
+labels:
+  ip: "IP: %{ip}"
+  latency: "Gecikme: %{ms} ms"
+  microphone: "Mikrofon:"
+  mic_ready: HAZIR
+  mic_error: HATA
+  logs: "Sistem Kayıtları:"
+  quality: "Bağlantı Kalitesi (Gecikme)"
+
+logs:
+  ready: "Sistem hazır."
+  search_started: "Telefon arama başlatıldı..."
+  paired: "%{ip} ile eşleşildi"
+  phone_disconnected: "Telefon bağlantıyı kesti."
+  connection_lost: "İletişim koptu: Paket gelmiyor."
+  port_busy: "Port 50006 açılamadı: %{err}"
+  disconnected: "Bağlantı kesildi."
+  audio_listening: "Ses dinleniyor..."

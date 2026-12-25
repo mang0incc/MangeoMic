@@ -1,19 +1,24 @@
-<<<<<<< HEAD
+# Rust / Cargo
 /target
-=======
-*.iml
+rust/target/
+
+# Android / Gradle
+app/release/
 .gradle
 /local.properties
+local.properties
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# IDE / OS
+.idea/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+*.iml
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
->>>>>>> e4965a76bd00e4a2e0d021e9b4ee655c82de125a
