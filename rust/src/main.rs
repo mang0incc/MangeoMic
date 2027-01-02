@@ -5,7 +5,7 @@ use eframe::egui;
 use egui_plot::{Line, Plot, PlotPoints};
 use rust_i18n::t;
 
-mod network;
+mod net;
 mod audio;
 mod state;
 
@@ -25,7 +25,6 @@ impl Default for MangeoMicApp {
 
 impl eframe::App for MangeoMicApp {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
-        // ILK DEGIL SON OLMAZ
         ctx.request_repaint_after(std::time::Duration::from_millis(16));
 
         let mut state = self.state.lock().unwrap();
@@ -57,10 +56,31 @@ impl eframe::App for MangeoMicApp {
                 }
             });
 
-            // HAYAT YALNIZ YASANMAZ
             ui.add_space(10.0);
 
             if !state.paired {
+                // IP giriş alanı (sadece arama başlamamışken düzenlenebilir)
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label("Phone IP (192.168.1.");
+                    let editable = !state.pairing_active;
+                    let mut octet = state.phone_ip_last_octet.clone();
+                    let resp = ui.add_enabled(
+                        editable,
+                        egui::TextEdit::singleline(&mut octet)
+                            .desired_width(60.0)
+                            .hint_text("108"),
+                    );
+                    if resp.changed() {
+                        let filtered: String = octet.chars().filter(|c| c.is_ascii_digit()).take(3).collect();
+                        if filtered != state.phone_ip_last_octet {
+                            state.phone_ip_last_octet = filtered.clone();
+                            crate::state::save_last_octet(&filtered);
+                        }
+                    }
+                    ui.label(")");
+                });
+                ui.add_space(6.0);
                 let button_text = if state.pairing_active {
                     t!("buttons.stop_search").to_string()
                 } else {
@@ -79,20 +99,19 @@ impl eframe::App for MangeoMicApp {
                 ).clicked() {
                     state.pairing_active = !state.pairing_active;
                     if state.pairing_active {
-                        network::start_pairing(self.state.clone());
+                        net::start_pairing(self.state.clone());
                         let msg = t!("logs.search_started");
                         state.add_log(&msg);
                     }
                 }
             } else {
-                // Sadece KES butonu — yayın pairing ile otomatik başlıyor
                 if ui.add(
                     egui::Button::new(t!("buttons.disconnect").to_string())
                         .fill(egui::Color32::from_rgb(200, 50, 50))
                         .min_size(egui::Vec2::new(ui.available_width(), 40.0))
                 ).clicked() {
                     if let Some(ip) = &state.phone_ip {
-                        network::send_disconnect_to_phone(ip.clone());
+                        net::send_disconnect_to_phone(ip.clone());
                     }
                     state.paired = false;
                     state.streaming = false;
@@ -167,9 +186,7 @@ impl eframe::App for MangeoMicApp {
     }
 }
 
-// KIMSESIZ CARESIZ
 fn main() -> eframe::Result<()> {
-    // Sistem dilini algıla: "tr-TR" → "tr", "en-US" → "en"
     let locale = sys_locale::get_locale().unwrap_or_else(|| "en".to_string());
     let lang = locale.split('-').next().unwrap_or("en");
     rust_i18n::set_locale(lang);
@@ -179,7 +196,6 @@ fn main() -> eframe::Result<()> {
 
     let app = MangeoMicApp::default();
     {
-        // Başlangıç logu — locale set edildikten sonra
         let mut st = app.state.lock().unwrap();
         let msg = t!("logs.ready");
         st.add_log(&msg);
@@ -192,10 +208,9 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    // BI ŞEY YOK HİÇ KİMSE YOK
     eframe::run_native(
         "MangeoMic Desktop",
         options,
         Box::new(|_cc| Box::new(app)),
     )
-}
+}       

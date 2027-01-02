@@ -1,6 +1,6 @@
 [package]
 name = "mangeomic"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [dependencies]
@@ -10,6 +10,9 @@ egui_plot = "0.27"
 chrono = "0.4"
 rust-i18n = "3"
 sys-locale = "0.3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+cpal = "0.15"
 
 [package.metadata.deb]
 maintainer = "mang0 <Tunctas@proton.me>"
