@@ -212,6 +212,7 @@ Latency, packet count, and connection status are shown live in the desktop UI.
 - Protocol and design: mang0incc
 - Built with Rust (eframe, egui, egui_plot, rust-i18n) and Kotlin
   (Jetpack Compose, Material 3).
+- Mic icon created by [Magnific - Flaticon](https://www.flaticon.com/free-icons/mic)
 
 ## License
 
