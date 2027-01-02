@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MangeoMic Privacy Policy</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #1f2328; }
+        h1, h2, h3 { line-height: 1.3; }
+        code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>MangeoMic Privacy Policy</h1>
+    <p><strong>Last updated:</strong> January 2, 2027</p>
+
+    <p>MangeoMic is a local network audio bridge between an Android phone and a computer (Linux or Windows). It allows the phone to be used as a microphone and/or as a wireless audio receiver. This privacy policy explains what data the app processes and how.</p>
+
+    <h2>Summary</h2>
+    <p>MangeoMic does <strong>not</strong> collect, store, transmit, or share any personal data with the developer or any third party. All audio processing happens locally on your devices and over your own local network.</p>
+    <p>No personal data is collected or transmitted off-device.</p>
+
+    <h2>Data collection</h2>
+    <p>MangeoMic collects <strong>no personal data</strong> and transmits <strong>no data off-device</strong>. Specifically:</p>
+    <ul>
+        <li>No personal information (name, email, phone number, contacts) is collected.</li>
+        <li>No analytics, crash reporting, tracking, or advertising SDKs are included.</li>
+        <li>No usage statistics are sent anywhere.</li>
+        <li>No location data is accessed.</li>
+        <li>No files or media on your device are accessed outside of real-time audio streaming.</li>
+    </ul>
+
+    <h2>Audio processing</h2>
+    <ul>
+        <li><strong>Microphone (Phone &rarr; PC):</strong> Audio captured from your phone's microphone is streamed in real time to the computer you explicitly pair with, over your local network (LAN) using UDP. Audio is not recorded, not stored, and not sent to any server.</li>
+        <li><strong>Speaker (PC &rarr; Phone):</strong> Audio playing on your computer is captured locally and streamed to your phone, where it is played through your phone's audio output (Bluetooth headphones or speaker). This audio is not recorded or stored.</li>
+        <li><strong>No cloud:</strong> MangeoMic does not use any cloud service, remote server, or third-party relay. All communication occurs directly between your phone and your computer on your local network.</li>
+    </ul>
+
+    <h2>Network communication</h2>
+    <p>MangeoMic uses UDP on your local network for:</p>
+    <ul>
+        <li>Device pairing (port 3169)</li>
+        <li>Microphone audio and heartbeat signals (port 50006)</li>
+        <li>Speaker audio (port 50008)</li>
+    </ul>
+    <p>All communication is limited to the local network. No data leaves your local network. The paired computer's IP address is stored only in memory during a session and is not persisted. The optional "last octet" IP configuration is stored locally on your device (Android SharedPreferences / desktop config file) and never transmitted anywhere except as the target of your own pairing request.</p>
+
+    <h2>Permissions</h2>
+    <h3>Android</h3>
+    <ul>
+        <li><code>RECORD_AUDIO</code>: Required to capture microphone audio when you start microphone streaming.</li>
+        <li><code>POST_NOTIFICATIONS</code>: Required on Android 13+ to show the ongoing notification while streaming is active in the background.</li>
+        <li><code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code> / <code>ACCESS_WIFI_STATE</code>: Required for local network communication.</li>
+        <li><code>FOREGROUND_SERVICE</code> / <code>FOREGROUND_SERVICE_MICROPHONE</code> / <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code>: Required to keep audio streaming active while the app is in the background.</li>
+        <li><code>BLUETOOTH_CONNECT</code>: Required to detect whether Bluetooth audio output is connected, so the app can show a warning if not.</li>
+    </ul>
+
+    <h3>Desktop</h3>
+    <ul>
+        <li><strong>Audio device access</strong> (PulseAudio/PipeWire on Linux, WASAPI/cpal on Windows): Required to play incoming audio and to capture system audio for the speaker stream.</li>
+        <li><strong>Virtual microphone setup</strong>: On Linux, <code>pactl</code> is used to create a virtual microphone via PulseAudio. On Windows, the user must install VB-CABLE separately; MangeoMic detects it but does not install anything.</li>
+    </ul>
+
+    <h2>Data retention</h2>
+    <p>No data is retained. Audio is processed in real time and discarded immediately after playback. Configuration values (microphone sensitivity, mute state, optional IP last octet) are stored locally on your device and can be cleared by uninstalling the app.</p>
+
+    <h2>Children's privacy</h2>
+    <p>MangeoMic does not knowingly collect any data from anyone, including children under 13. Since no data is collected at all, the app is safe for all ages.</p>
+
+    <h2>Third-party services</h2>
+    <p>MangeoMic does not include any third-party SDKs that collect data. No ads, no analytics, no crash reporting.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>Any changes to this policy will be reflected in this document and in the "Last updated" date above.</p>
+
+    <h2>Contact</h2>
+    <p>For questions about this privacy policy, contact:</p>
+    <p><a href="mailto:contactmangodev27@gmail.com">contactmangodev27@gmail.com</a></p>
+</body>
+</html>
