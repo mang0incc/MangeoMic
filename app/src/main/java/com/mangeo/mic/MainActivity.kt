@@ -45,7 +45,8 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.SocketTimeoutException
 
-private const val DEB_LINK = "https://github.com/kullanici/mangeomic/releases/latest"
+private const val DEB_LINK = "https://github.com/mang0incc/MangeoMic/releases/download/v2.0/mangeomic_0.3.0-1_amd64.deb"
+private const val EXE_LINK = "https://github.com/mang0incc/MangeoMic/releases/download/v2.0/mangeomic.exe"
 
 class MainActivity : ComponentActivity() {
     private val DISCOVER_MSG = "MANGEO_DISCOVER"
@@ -489,9 +490,14 @@ fun MangeoMicScreen(
 
                         OutlinedButton(
                             onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                        as ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    ClipData.newPlainText("MangeoMic .exe", EXE_LINK)
+                                )
                                 Toast.makeText(
                                     context,
-                                    R.string.coming_soon,
+                                    R.string.link_copied,
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
