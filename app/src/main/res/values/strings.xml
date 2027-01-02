@@ -14,4 +14,6 @@
     <string name="exe_package">.exe package</string>
     <string name="link_copied">Link copied</string>
     <string name="coming_soon">Coming soon</string>
+    <string name="my_ip_label">My IP</string>
+    <string name="my_ip_unknown">Not connected</string>
 </resources>

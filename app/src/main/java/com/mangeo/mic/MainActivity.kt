@@ -14,20 +14,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.mangeo.mic.ui.theme.MangeoMicTheme
@@ -38,17 +45,13 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.SocketTimeoutException
 
-// ============================================================
-// TODO: Kendi GitHub release linkini buraya koy.
-// Örnek: "https://github.com/KULLANICI/mangeomic/releases/latest"
-// ============================================================
 private const val DEB_LINK = "https://github.com/kullanici/mangeomic/releases/latest"
 
 class MainActivity : ComponentActivity() {
     private val DISCOVER_MSG = "MANGEO_DISCOVER"
     private val HI_MSG = "MANGEO_HI"
     private val OK_MSG = "MANGEO_OK"
-    private val PAIR_PORT = 50004
+    private val PAIR_PORT = 3169
 
     private var isStreaming by mutableStateOf(false)
     private var isMatched by mutableStateOf(false)
@@ -60,6 +63,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MangeoConfig.init(this)
+
         setContent {
             MangeoMicTheme {
                 val scope = rememberCoroutineScope()
@@ -77,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
                 val notifLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
-                ) { /* reddedilse de servis çalışır, sadece bildirim görünmez */ }
+                ) { }
 
                 LaunchedEffect(Unit) {
                     if (!hasPermission) launcher.launch(Manifest.permission.RECORD_AUDIO)
@@ -92,7 +97,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // MicService'ten gelen canlı RTT'yi polling ile al
                 LaunchedEffect(isStreaming) {
                     if (isStreaming) {
                         while (isStreaming) {
@@ -173,7 +177,6 @@ class MainActivity : ComponentActivity() {
 
             while (isStreaming && !isMatched) {
                 val packet = DatagramPacket(buffer, buffer.size)
-
                 try {
                     pairSocket.receive(packet)
                     val received = String(packet.data, 0, packet.length).trim()
@@ -241,7 +244,7 @@ fun LatencyGraph(latencyHistory: List<Float>, modifier: Modifier = Modifier) {
 
         drawPath(path = path, color = color, style = Stroke(width = 4.dp.toPx()))
     }
-} // DARKNESS IMPRISONING ME
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -258,7 +261,14 @@ fun MangeoMicScreen(
 ) {
     val context = LocalContext.current
     val dynamicPrimary = MaterialTheme.colorScheme.primary
-    val warningColor = Color(0xFFFFB100) // ALL THAT I SEE ABSOLUTE HORROR
+    val warningColor = Color(0xFFFFB100)
+
+    // Telefonun kendi IP'si — bir kere hesapla, ağ değişirse uygulama yeniden açılınca güncellenir
+    val myIp = remember { MangeoConfig.localIpv4() }
+
+    // Alt kart açık/kapalı durumu — açıkken IP + linkler görünür
+    var expanded by remember { mutableStateOf(false) }
+    var dragAccum by remember { mutableStateOf(0f) }
 
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -273,7 +283,7 @@ fun MangeoMicScreen(
             }
         )
 
-        Box( // I CANNOT LIVE I CANNOT DIE
+        Box(
             modifier = Modifier.fillMaxWidth().height(120.dp).padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -305,7 +315,7 @@ fun MangeoMicScreen(
 
         val buttonColor = when {
             !isStreaming -> dynamicPrimary
-            isStreaming && !isMatched -> warningColor // TRAPPED IN MYSELF BODY MY HOLDING CELL
+            isStreaming && !isMatched -> warningColor
             else -> Color(0xFF4CAF50)
         }
 
@@ -327,110 +337,171 @@ fun MangeoMicScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Text( // LANDMINE HAS TAKEN MY SIGHT
+        Text(
             text = statusText,
             style = MaterialTheme.typography.titleMedium,
             color = if (isStreaming && !isMatched) warningColor
             else MaterialTheme.colorScheme.onSurface
         )
 
-        Spacer(modifier = Modifier.weight(1f)) // TAKEN MY SPEECH TAKEN MY HEARING
+        Spacer(modifier = Modifier.weight(1f))
 
         // ============================================================
-        // ALT BÖLÜM: Ses seviyesi kartı + paket linkleri
+        // ALT KART — kaydırılabilir
+        //   Kapalı: sadece "Ses Seviyesi" + mute + slider
+        //   Açık:   ek olarak IP adresi + .deb / .exe butonları
         // ============================================================
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        val cardHeight: Dp = if (expanded) 320.dp else 160.dp
+        val animatedHeight by animateDpAsState(
+            targetValue = cardHeight,
+            animationSpec = tween(durationMillis = 250),
+            label = "cardHeight"
+        )
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .height(animatedHeight)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dragAccum = 0f },
+                        onDragEnd = {
+                            if (dragAccum < -50f) expanded = true
+                            else if (dragAccum > 50f) expanded = false
+                            dragAccum = 0f
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            dragAccum += dragAmount
+                        }
+                    )
+                },
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
+            Column(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            stringResource(R.string.input_volume),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Text(
-                            stringResource(
-                                R.string.percent_format,
-                                (sensitivity * 100).toInt()
+                // Tutamaç (küçük gri çizgi)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.4f))
+                )
+
+                // ---- Ses Seviyesi (her zaman görünür) ----
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        stringResource(R.string.input_volume),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        stringResource(
+                            R.string.percent_format,
+                            (sensitivity * 100).toInt()
+                        ),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onMuteToggle) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (isMuted) android.R.drawable.ic_lock_silent_mode
+                                else android.R.drawable.ic_lock_silent_mode_off
                             ),
-                            style = MaterialTheme.typography.labelLarge
+                            contentDescription = stringResource(
+                                if (isMuted) R.string.unmute else R.string.mute
+                            ),
+                            tint = if (isMuted) Color(0xFFE53935)
+                            else MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    Slider(
+                        value = sensitivity,
+                        onValueChange = onSensitivityChange,
+                        valueRange = 0f..2f,
+                        modifier = Modifier.weight(1f).alpha(if (isMuted) 0.5f else 1f),
+                        enabled = !isMuted
+                    )
+                }
 
+                // ---- Açıkken görünen kısım ----
+                if (expanded) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f)
+                    )
+
+                    // Telefonun kendi IP'si (bilgi amaçlı)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onMuteToggle) {
-                            Icon(
-                                painter = painterResource(
-                                    id = if (isMuted) android.R.drawable.ic_lock_silent_mode
-                                    else android.R.drawable.ic_lock_silent_mode_off
-                                ),
-                                contentDescription = stringResource(
-                                    if (isMuted) R.string.unmute else R.string.mute
-                                ),
-                                tint = if (isMuted) Color(0xFFE53935)
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Slider(
-                            value = sensitivity,
-                            onValueChange = onSensitivityChange, // TAKEN MY ARMS TAKEN MY LEGS
-                            valueRange = 0f..2f,
-                            modifier = Modifier.weight(1f).alpha(if (isMuted) 0.5f else 1f),
-                            enabled = !isMuted
+                        Text(
+                            stringResource(R.string.my_ip_label),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = myIp ?: stringResource(R.string.my_ip_unknown),
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                }
-            }
 
-            // Paket linkleri — yan yana iki buton
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as ClipboardManager
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText("MangeoMic .deb", DEB_LINK)
-                        )
-                        Toast.makeText(
-                            context,
-                            R.string.link_copied,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.deb_package))
-                }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f)
+                    )
 
-                OutlinedButton(
-                    onClick = {
-                        Toast.makeText(
-                            context,
-                            R.string.coming_soon,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.exe_package))
+                    // Paket linkleri
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                        as ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    ClipData.newPlainText("MangeoMic .deb", DEB_LINK)
+                                )
+                                Toast.makeText(
+                                    context,
+                                    R.string.link_copied,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.deb_package))
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                Toast.makeText(
+                                    context,
+                                    R.string.coming_soon,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.exe_package))
+                        }
+                    }
                 }
             }
         }
-    } // TAKEN MY SOUL LEFT ME WITH LIFE IN HELL
+    }
 }

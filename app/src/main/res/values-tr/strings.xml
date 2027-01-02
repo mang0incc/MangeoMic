@@ -14,4 +14,6 @@
     <string name="exe_package">.exe paketi</string>
     <string name="link_copied">Link kopyalandı</string>
     <string name="coming_soon">Yakında</string>
+    <string name="my_ip_label">IP Adresim</string>
+    <string name="my_ip_unknown">Bağlı değil</string>
 </resources>
